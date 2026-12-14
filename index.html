@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Explys</title>
+<style>*{box-sizing:border-box;margin:0}body{min-height:100svh;display:grid;place-items:center;padding:24px;font:400 16px/24px system-ui,sans-serif;color:#FBF3E2;background:linear-gradient(#071020,#24407A) fixed}form,main{width:100%;max-width:400px;text-align:center}h1{font:500 36px/40px Georgia,serif}input,button,.link{width:100%;min-height:48px;border-radius:12px;font:inherit;border:1px solid rgba(190,208,255,.3)}input,.link{margin-top:24px;padding:12px 16px;color:inherit;background:rgba(163,180,255,.12)}.link{display:block;overflow-wrap:anywhere;text-align:left}button{margin-top:12px;border-radius:999px;font-weight:600;color:#0E1633;background:#B5C3FF;cursor:pointer}p{min-height:24px;margin-top:12px}.alt{color:inherit;background:none}.soft{color:rgba(251,243,226,.76)}[role=status]{color:#FFD0C7}i{display:block;height:24px;margin-top:8px;font-style:normal;color:rgba(251,243,226,.76)}body:not(.wait) i{display:none}.wait form>:not(h1,i){visibility:hidden}:focus-visible{outline:2px solid #A9B9FF;outline-offset:2px}</style></head>
+<body class="wait"><form><h1>Explys</h1><i></i><input type="password" aria-label="Ключ доступу" placeholder="Ключ доступу" autocomplete="off"><button>Відкрити</button><p role="status"></p></form>
+<script>(()=>{
+const te=new TextEncoder(),td=new TextDecoder();
+const kyiv=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv'}).format(t);
+const days=async()=>{const r=await fetch('days.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw Error();const t=Date.parse(r.headers.get('date')||'')||Date.now();return{map:await r.json(),day:kyiv(t),next:kyiv(t+864e5)}};
+const open1=(key,d)=>crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},key,d.slice(12));
+const unwrap=async(pass,day,map)=>{const b=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:te.encode('explys|'+day),iterations:100000,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['decrypt']);return open1(k,Uint8Array.from(atob(map[day]||''),c=>c.charCodeAt(0)))};
+const B=document.body,F=document.forms[0],I=F.querySelector('input'),P=F.querySelector('p'),G=F.querySelector('i'),N=location.pathname.endsWith('auth.html')?'auth':'index';
+const S={get(){try{return localStorage.getItem('explys-demo')}catch(e){}},set(v){try{v?localStorage.setItem('explys-demo',v):localStorage.removeItem('explys-demo')}catch(e){}}};
+const load=async()=>{const r=await fetch(N+'.bin',{cache:'no-cache'});if(!r.ok)throw Error();const all=+r.headers.get('content-length'),rd=r.body.getReader(),a=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;a.push(value);n+=value.length;if(all)G.textContent=Math.min(99,Math.round(n/all*100))+'%'}return new Uint8Array(await new Blob(a).arrayBuffer())};
+const show=x=>{
+  const hl=new DataView(x).getUint32(0,true),H=JSON.parse(td.decode(new Uint8Array(x,4,hl))),url={};let o=4+hl;
+  for(const[a,t,l]of H.files){url[a]=URL.createObjectURL(new Blob([new Uint8Array(x,o,l)],{type:t}));o+=l}
+  const h=H.html.replace(/assets\/[\w.\/-]+/g,m=>url[m]||m);
+  document.open();document.write(h);document.close();
+};
+const go=async(pass,quiet)=>{B.className='wait';G.textContent='';let ck;
+  try{const d=await days();try{ck=await unwrap(pass,d.day,d.map)}catch(e){B.className='';S.set('');P.textContent=quiet?'Посилання вже не діє. Попроси нове':'Ключ не підходить або вже не діє';I.focus();return}
+    const k=await crypto.subtle.importKey('raw',ck,'AES-GCM',false,['decrypt']),x=await open1(k,await load());S.set(pass);show(x)}
+  catch(e){B.className='';P.textContent='Не вдалося завантажити, спробуй ще раз'}};
+const m=location.hash.match(/^#k=(.+)/);if(m)history.replaceState(null,'',location.pathname+location.search);
+const k=m?decodeURIComponent(m[1]):S.get();F.onsubmit=e=>{e.preventDefault();go(I.value.trim())};k?go(k,1):B.className='';
+})()</script></body></html>
